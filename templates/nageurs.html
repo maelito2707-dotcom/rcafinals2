@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block contenu %}
+<h1>Nageurs et photos</h1><input id="q" class="gros" placeholder="Rechercher un nom ou un club"><p id="nb"></p><div id="res"></div>
+<button id="save" class="gros">Enregistrer les modifications</button>
+<script>
+let tous = []; const modifs = new Map();
+function afficher() {
+  const l = tous.filter(n => correspond(n, $("#q").value));
+  $("#nb").textContent = `${l.length} nageur(s)` + (l.length > 200 ? ", 200 affichés : précisez la recherche" : "");
+  $("#res").replaceChildren(...l.slice(0, 200).map(n => el("div", {className: "carte ligne"}, vignette(n.photo),
+    el("span", {textContent: `${n.nom} ${n.prenom}, ${n.club || ""} ${n.annee || ""}`}),
+    el("input", {type: "text", placeholder: "Numéro ou URL de photo", value: modifs.get(n.id) ?? n.photo,
+      oninput: e => e.target.value.trim() === n.photo ? modifs.delete(n.id) : modifs.set(n.id, e.target.value.trim())}))));
+}
+$("#save").onclick = async () => {
+  const nb = modifs.size;
+  for (const [id, numero] of [...modifs]) {
+    const n = tous.find(x => x.id === id);
+    await api("/api/photo", {id, numero: numero || n.photo, action: numero ? "associer" : "retirer"});
+    modifs.delete(id);
+  }
+  tous = await api("/api/nageurs"); afficher(); alert(`${nb} modification(s) enregistrée(s).`);
+};
+$("#q").oninput = afficher;
+api("/api/nageurs").then(d => { tous = d; afficher(); });
+</script>
+{% endblock %}
