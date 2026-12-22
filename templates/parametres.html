@@ -1,7 +1,0 @@
-{% extends "base.html" %}{% block contenu %}
-<h1>Paramètres</h1><form method="post" class="carte">
-{% set noms = ['d1','d2','d3','m1','m2','m3'] %}
-<p><label>ID compétition LiveFFN<br><input name="id_competition" inputmode="numeric" value="{{ p.id_competition or '' }}"></label></p>
-{% for n in noms %}<p><label>ID {{ 'Dames' if n[0]=='d' else 'Messieurs' }}, {{ categories[n[1]|int - 1] }}<br><input name="{{ n }}" inputmode="numeric" value="{{ p[n] or '' }}"></label></p>{% endfor %}
-<button>Enregistrer</button></form>
-{% endblock %}
