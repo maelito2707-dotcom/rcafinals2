@@ -1,6 +1,0 @@
-{% extends "base.html" %}{% block contenu %}
-<h1>Paramètres</h1><p style="color:var(--doux)">Valables pour l'événement en cours. Les ID se trouvent dans les adresses LiveFFN.</p>
-<form method="post"><div class="carte"><label class="champ" style="margin-top:0">ID de la compétition LiveFFN<input name="id_competition" inputmode="numeric" value="{{ p.id_competition or '' }}"></label></div>
-<div class="cols">{% for g, lettre in [('Dames','d'),('Messieurs','m')] %}<div class="carte"><h2 style="margin-top:0">{{ g }}</h2>
-{% for i in range(3) %}<label class="champ">{{ categories[i] }}<input name="{{ lettre }}{{ i+1 }}" inputmode="numeric" value="{{ p[lettre ~ (i+1)] or '' }}"></label>{% endfor %}</div>{% endfor %}</div>
-<div class="sticky"><button class="gros">Enregistrer</button></div></form>{% endblock %}

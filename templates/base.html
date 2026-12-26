@@ -1,5 +1,0 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Finales natation</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><script src="{{ url_for('static', filename='app.js') }}"></script></head><body>
-{% if session.ok %}<header><div class="marque">Finales natation</div><nav>{% for r, t in [('finales','Finales'),('verification','Vérification'),('photo','Photo rapide'),('sans_photo','Sans photo'),('nageurs','Nageurs'),('parametres','Paramètres')] %}<a href="{{ url_for(r) }}" {% if request.endpoint==r %}aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav><div class="corde"></div></header>{% endif %}
-<main>{% for m in get_flashed_messages() %}<p class="msg">{{ m }}</p>{% endfor %}{% block contenu %}{% endblock %}</main></body></html>
