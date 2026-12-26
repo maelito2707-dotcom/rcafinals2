@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block contenu %}
+<h1>Finales</h1>
+<div class="carte"><div class="barre" style="margin:0"><select id="course">{% for c in courses %}<option>{{ c }}</option>{% endfor %}</select>
+<select id="categorie">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+<select id="genre"><option value="dames">Dames</option><option value="messieurs">Messieurs</option></select><button id="ajouter">Ajouter la finale</button></div></div>
+<h2>Finales sélectionnées <span class="puce" id="nb">0</span></h2>
+<div id="liste"></div>
+<label style="display:block;margin-top:10px"><input type="checkbox" id="actualiser" style="min-height:0"> Actualiser aussi les finales déjà récupérées</label>
+<p id="suivi" class="msg" hidden></p>
+<div class="sticky"><button id="lancer" class="gros">Lancer</button></div>
+<script>
+let liste = choix();
+function afficher() {
+  localStorage.setItem("finales", JSON.stringify(liste));
+  $("#liste").replaceChildren(...liste.map((f, i) => el("div", {className: "carte ligne"},
+    el("span", {}, el("strong", {textContent: f.course + " "}), el("span", {className: "puce", textContent: f.genre}), el("span", {className: "puce", textContent: f.categorie})),
+    el("button", {className: "danger", textContent: "Supprimer", onclick: () => { liste.splice(i, 1); afficher(); }}))));
+  $("#lancer").disabled = !liste.length; $("#nb").textContent = liste.length;
+  if (!liste.length) $("#liste").append(el("p", {className: "vide", textContent: "Aucune finale sélectionnée. Choisissez une course, une catégorie et un genre."}));
+}
+$("#ajouter").onclick = () => {
+  const f = {course: $("#course").value, genre: $("#genre").value, categorie: $("#categorie").value};
+  if (!liste.some(x => JSON.stringify(x) === JSON.stringify(f))) liste.push(f);
+  afficher();
+};
+$("#lancer").onclick = async () => {
+  $("#lancer").disabled = true; const s = $("#suivi"), journal = []; s.hidden = false;
+  const dire = t => { journal.push(t); s.textContent = journal.join("\n"); };
+  let erreurs = 0;
+  for (const f of liste) {
+    const nom = `${f.course} ${f.genre} ${f.categorie}`;
+    try {
+      const r = await api("/api/recuperer", {...f, actualiser: $("#actualiser").checked});
+      dire(`${nom} : ${r.deja ? "déjà enregistrée" : "récupérée"}${r.inconnus.length ? ". Non reconnus : " + r.inconnus.join(", ") : ""}`);
+      if (!r.deja) await new Promise(ok => setTimeout(ok, 5000));
+    } catch (e) {
+      erreurs++; dire(`${nom} : ${e.message}`);
+      if (e.bloque) break;
+      await new Promise(ok => setTimeout(ok, 5000));
+    }
+  }
+  if (!erreurs) dire("Terminé.");
+  s.after(el("p", {}, el("a", {href: "/controle", textContent: "Contrôler les finales récupérées"})));
+  $("#lancer").disabled = false;
+};
+afficher();
+</script>
+{% endblock %}
