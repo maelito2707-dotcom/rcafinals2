@@ -1,0 +1,72 @@
+{% extends "base.html" %}{% block contenu %}
+<h1>Photographe</h1>
+<div class="carte">
+  <input type="file" id="f_gal" accept="image/*" multiple hidden>
+  <button class="gros" id="b_gal" style="margin-top:0">Parcourir dans la galerie</button>
+  <details style="margin-top:10px"><summary>Le nom affiché n'est pas le bon ?</summary>
+    <p>Le nom vient directement du fichier choisi (<code>File.name</code>), sans modification. Certains téléphones fournissent un nom
+    générique (<code>image.jpg</code>) ou différent de celui de la galerie, notamment sur iPhone ou pour une photo stockée dans le cloud :
+    le navigateur ne donne alors pas accès au vrai nom. Corrigez-le dans le champ ci-dessous.</p></details>
+  <img id="apercu" class="apercu" alt="Aperçu local de la photo" hidden>
+  <label class="champ" for="nom">Nom du fichier <span class="puce" id="attente" hidden></span></label>
+  <input id="nom" type="text" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="200" placeholder="IMG_4582.jpg" style="width:100%">
+  <p id="source" style="color:var(--doux);margin:6px 0 0;font-size:.9rem"></p>
+  <p id="alerte" class="msg" hidden></p>
+  <p style="color:var(--doux);margin:8px 0 0;font-size:.9rem">La photo reste sur votre appareil : seul son nom est enregistré.</p>
+</div>
+<p id="ok" class="msg" hidden role="status"></p>
+<h2>Nageur</h2>
+<input id="q" class="gros" style="margin-top:0" placeholder="Nom ou prénom du nageur" autocomplete="off" autocapitalize="off">
+<div id="res"></div>
+<div id="choisi" class="carte" hidden><div id="infos"></div>
+  <button class="gros" id="assoc">Associer la photo</button><button class="gros sec" id="autre">Changer de nageur</button></div>
+<script>
+const file = [];  // photos en attente : {nom, url}
+let tous = [], sel = null;
+const generique = n => /^image\.(jpe?g|png|heic)$/i.test(n);
+function maj() {  // appelée seulement quand la photo courante change, jamais pendant la frappe
+  const cur = file[0];
+  $("#nom").value = cur ? cur.nom : "";
+  $("#apercu").hidden = !cur; if (cur) $("#apercu").src = cur.url;
+  $("#attente").hidden = file.length < 2; $("#attente").textContent = `${file.length - 1} autre(s) en attente`;
+  const avert = cur && generique(cur.nom) ? "Ce nom est générique (fréquent sur iPhone) : le navigateur ne donne pas le vrai nom. Saisissez-le à la main." : "";
+  $("#alerte").hidden = !avert; $("#alerte").textContent = avert;
+  majSource();
+}
+function majSource() {
+  const cur = file[0];
+  $("#source").textContent = !cur ? "" : $("#nom").value !== cur.nom ? "Nom modifié à la main." : `Nom lu dans le fichier choisi : ${cur.nom}`;
+}
+$("#nom").addEventListener("input", majSource);
+function ajouter(liste) {  // la dernière sélection devient la photo courante, les précédentes restent en attente
+  file.unshift(...liste.map(f => ({nom: f.name, url: URL.createObjectURL(f)})));  // File.name tel quel ; aperçu local uniquement
+  maj();
+}
+$("#b_gal").onclick = () => $("#f_gal").click();
+$("#f_gal").addEventListener("change", e => { ajouter([...e.target.files]); e.target.value = ""; });
+const infos = n => `${n.club || "club inconnu"}${n.annee ? " · né(e) en " + n.annee : ""}`;
+function afficher() {
+  const q = $("#q").value.trim(), n = tous.find(x => x.id === sel);
+  $("#choisi").hidden = !n; $("#res").hidden = !!n; $("#q").hidden = !!n;
+  if (n) return $("#infos").replaceChildren(el("h2", {textContent: `${n.nom} ${n.prenom}`, style: "margin:0"}), infos(n),
+    ...(n.photos.length ? [el("br"), "Déjà associées : ", ...n.photos.map(p => el("span", {className: "puce", textContent: p}))] : []));
+  $("#res").replaceChildren(...(q.length < 2 ? [] : tous.filter(x => correspond(x, q)).slice(0, 20).map(x =>
+    el("button", {className: "choix", onclick: () => { sel = x.id; afficher(); }}, el("strong", {textContent: `${x.nom} ${x.prenom}`}), el("small", {textContent: infos(x)})))));
+}
+$("#q").oninput = () => { sel = null; afficher(); };
+$("#autre").onclick = () => { sel = null; afficher(); $("#q").focus(); };
+$("#assoc").onclick = async e => {
+  const nom = $("#nom").value, n = tous.find(x => x.id === sel);
+  if (!nom.trim()) return toast("Saisissez le nom du fichier de la photo.", false);
+  e.target.disabled = true;
+  try {
+    const r = await api("/api/photo", {id: sel, numero: nom, action: "associer"});
+    const ok = $("#ok"); ok.hidden = false; ok.className = "msg " + (r.doublon.length ? "" : "ok");
+    ok.textContent = `✅ ${nom} associée à ${n.nom} ${n.prenom} (${n.club || "club inconnu"}).` + (r.doublon.length ? `\n⚠️ Ce nom est aussi associé à ${r.doublon.join(", ")}.` : "");
+    const fait = file.shift(); if (fait) URL.revokeObjectURL(fait.url);
+    sel = null; $("#q").value = ""; maj();
+    tous = await api("/api/nageurs"); afficher(); window.scrollTo({top: 0, behavior: "smooth"});
+  } finally { e.target.disabled = false; }
+};
+api("/api/nageurs").then(d => { tous = d; afficher(); });
+</script>{% endblock %}
